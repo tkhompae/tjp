@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>My Trip Journal Pro</title>
+  
+  <!-- CSS Libraries -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+  
+  <!-- Custom CSS (ก๊อป CSS เดิมมาใส่ไฟล์นี้) -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="mobile-frame">
+    
+    <!-- VIEW 1: LOGIN -->
+    <div id="viewLogin" class="d-flex flex-column justify-content-center p-5 h-100 bg-white">
+      <div class="text-center mb-4">
+        <img src="https://i.postimg.cc/DmkR5WDY/Chat-GPT-Trip-Journal-Logo.png" alt="Trip Journal Logo" class="d-block mx-auto" style="max-width: 280px; height: auto; margin-bottom: 15px;">
+        <p class="text-muted small">บันทึกความทรงจำการเดินทาง</p>
+      </div>
+      <div class="mb-3"><input type="text" id="loginPhone" class="form-control-ig w-100" placeholder="เบอร์โทรศัพท์ หรือ อีเมล"></div>
+      <div class="mb-2"><input type="password" id="loginPass" class="form-control-ig w-100" placeholder="รหัสผ่าน"></div>
+      <div class="text-end mb-4"><span class="text-primary small" style="cursor:pointer;" onclick="app.forgotPasswordFlow()">ลืมรหัสผ่าน?</span></div>
+      <button class="btn-ig w-100 mb-3" onclick="app.doLogin()">เข้าสู่ระบบ</button>
+    </div>
+
+    <!-- VIEW 2: TRIP LIST -->
+    <div id="viewTripList" class="hidden flex-grow-1">
+      <div class="ig-header">
+        <img src="https://i.postimg.cc/DmkR5WDY/Chat-GPT-Trip-Journal-Logo.png" alt="Logo" style="height: 30px; width: auto;">
+        <div class="d-flex align-items-center">
+            <button class="btn btn-link text-dark p-0 me-3" onclick="app.openGlobalMap()"><i class="far fa-map fa-lg"></i></button>
+            <div class="profile-menu-container">
+                <div onclick="app.toggleProfileMenu()" style="cursor:pointer;">
+                    <img id="user-avatar-small" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="rounded-circle border" width="30" height="30" style="object-fit:cover;">
+                </div>
+                <div id="profileDropdown" class="profile-dropdown hidden">
+                    <div class="dropdown-item" onclick="app.openProfile()"><i class="far fa-user-circle"></i> โปรไฟล์</div>
+                    <div class="dropdown-item" onclick="app.popupMonthlyReport()"><i class="fas fa-file-invoice-dollar"></i> รายงานสรุป</div>
+                    <div class="dropdown-divider"></div>
+                    <div class="dropdown-item text-danger-ig" onclick="app.logout()"><i class="fas fa-sign-out-alt"></i> ออกจากระบบ</div>
+                </div>
+            </div>
+        </div>
+      </div>
+      <div class="px-3 py-2 border-bottom bg-white">
+          <input type="text" id="searchInput" class="form-control-ig w-100 text-center" placeholder="ค้นหาทริป..." onkeyup="app.filterTrips()" style="background:#efefef; border:none; height:36px;">
+      </div>
+      <div id="tripListContainer" class="bg-white"></div>
+      <div class="fab-container"><button class="fab-btn" onclick="app.popupCreateTrip()"><i class="fas fa-plus"></i></button></div>
+    </div>
+
+    <!-- VIEW 3: TIMELINE -->
+    <div id="viewTimeline" class="hidden flex-grow-1 bg-white">
+      <div class="ig-header">
+        <div class="d-flex align-items-center" style="overflow: hidden; flex: 1;">
+            <button class="btn btn-link text-dark p-0 me-3 flex-shrink-0" onclick="app.goBack()"><i class="fas fa-arrow-left fa-lg"></i></button>
+            <div class="d-flex flex-column" style="line-height:1.2; overflow: hidden;">
+                <span class="fw-bold text-truncate" id="currentTripName" style="font-size:16px;">ชื่อทริป</span>
+                <span class="text-muted" style="font-size:11px;">ไทม์ไลน์</span>
+            </div>
+        </div>
+        <div id="timelineHeaderRight" class="header-actions">
+           <button class="header-icon-btn" onclick="app.openMembers()"><i class="fas fa-user-friends"></i></button>
+           <button class="header-icon-btn" onclick="app.openGallery()"><i class="fas fa-th"></i></button>
+           <button class="header-icon-btn" onclick="app.openDashboard()"><i class="fas fa-chart-pie"></i></button>
+        </div>
+      </div>
+      <div id="status-bar-timeline" class="bg-light text-center py-2 border-bottom small hidden text-muted"><i class="fas fa-lock"></i> ทริปนี้จบแล้ว (Archive)</div>
+      <div id="vote-bar" class="bg-warning-subtle text-center p-3 border-bottom hidden"></div>
+      <div id="timelineContainer" class="info-timeline-container"></div>
+      <div id="actionButtons" class="fab-container" style="justify-content: flex-end; padding-right: 20px;">
+         <button class="fab-btn secondary" onclick="app.popupBatchUpload()"><i class="far fa-images"></i></button>
+         <button class="fab-btn" onclick="app.popupAddEvent()"><i class="fas fa-camera"></i></button>
+      </div>
+    </div>
+
+    <!-- VIEW 4: DASHBOARD -->
+    <div id="viewDashboard" class="hidden flex-grow-1 bg-white">
+       <div class="ig-header"><div class="d-flex align-items-center"><button class="btn btn-link text-dark p-0 me-3" onclick="app.closeDashboard()"><i class="fas fa-arrow-left fa-lg"></i></button><h5 class="mb-0">สรุปค่าใช้จ่าย</h5></div></div>
+       <div class="p-3 pb-5" style="background: #fafafa; min-height: 90vh;">
+          <div class="card border-0 shadow-sm mb-3 p-4 text-center" style="border-radius: 12px;">
+             <small class="text-uppercase text-muted fw-bold" style="font-size:10px;">ยอดรวมทั้งหมด</small>
+             <h1 class="fw-bold my-2 text-dark" id="dash-total">฿0</h1>
+             <span class="badge bg-light text-dark rounded-pill border px-3 mx-auto"><span id="dash-events">0</span> รายการ</span>
+          </div>
+          <div class="card border-0 shadow-sm mb-3 p-3" style="border-radius: 12px;">
+             <div class="d-flex justify-content-between mb-2"><span class="text-muted small">เริ่ม</span><span class="fw-bold text-dark small" id="dash-start-time">-</span></div>
+             <div class="d-flex justify-content-between mb-2"><span class="text-muted small">จบ</span><span class="fw-bold text-dark small" id="dash-end-time">-</span></div>
+             <hr class="my-2">
+             <div class="d-flex justify-content-between"><span class="text-muted small">ระยะเวลา</span><span class="fw-bold text-primary small" id="dash-duration">-</span></div>
+          </div>
+          <div class="card border-0 shadow-sm mb-3 p-3" style="border-radius: 12px;">
+             <div class="d-flex justify-content-center bg-light rounded p-1 mb-3">
+               <button class="btn btn-sm w-100 rounded fw-bold" id="btn-tab-cat" onclick="app.switchTab('cat')">หมวดหมู่</button>
+               <button class="btn btn-sm w-100 rounded text-muted" id="btn-tab-method" onclick="app.switchTab('method')">วิธีจ่าย</button>
+               <button class="btn btn-sm w-100 rounded text-muted" id="btn-tab-payer" onclick="app.switchTab('payer')">คนจ่าย</button>
+             </div>
+             <div style="height:250px;"><canvas id="chartCategory"></canvas><canvas id="chartMethod" style="display:none;"></canvas><canvas id="chartPayer" style="display:none;"></canvas></div>
+          </div>
+          <h6 class="fw-bold mt-4 mb-3 px-2">รายการใช้จ่าย</h6>
+          <div class="card border-0 shadow-sm overflow-hidden" style="border-radius: 12px;"><div class="table-responsive"><table class="table table-hover mb-0 small" style="background:white;"><tbody id="expense-table-body"></tbody></table></div></div>
+          
+          <!-- ส่วนปุ่มจบทริป และ ส่งอีเมลซ้ำ -->
+          <div id="btn-end-trip-container" class="mt-4 mb-5 text-center"><button class="btn btn-ig w-100 bg-danger border-0" onclick="app.finishTripConfirm()">จบทริปนี้ (End Trip)</button></div>
+          <div id="msg-trip-ended" class="mt-4 mb-5 text-center hidden"><span class="badge bg-success p-2 px-3 rounded-pill">ทริปจบสมบูรณ์</span></div>
+       </div>
+    </div>
+
+    <!-- VIEW 5: GALLERY -->
+    <div id="viewGallery" class="hidden flex-grow-1 bg-white">
+       <div class="ig-header">
+         <div class="d-flex align-items-center"><button class="btn btn-link text-dark p-0 me-3" onclick="app.closeGallery()"><i class="fas fa-arrow-left fa-lg"></i></button><h5 class="mb-0">แกลเลอรี่</h5></div>
+      </div>
+      <div id="galleryGrid" class="gallery-grid"></div>
+    </div>
+
+    <!-- VIEW 6: MAP -->
+    <div id="viewGlobalMap" class="hidden flex-grow-1">
+       <div class="ig-header">
+         <div class="d-flex align-items-center"><button class="btn btn-link text-dark p-0 me-3" onclick="app.goBack()"><i class="fas fa-arrow-left fa-lg"></i></button><h5 class="mb-0">แผนที่เดินทาง</h5></div>
+      </div>
+      <div id="mapContainer" style="height: calc(100vh - 60px); width: 100%;"></div>
+    </div>
+
+    <!-- VIEW 7: PROFILE -->
+    <div id="viewProfile" class="hidden flex-grow-1 bg-white">
+       <div class="ig-header"><div class="d-flex align-items-center"><button class="btn btn-link text-dark p-0 me-3" onclick="app.goBack()"><i class="fas fa-arrow-left fa-lg"></i></button><h5 class="mb-0">แก้ไขโปรไฟล์</h5></div><button class="btn btn-link text-primary fw-bold text-decoration-none p-0" onclick="app.saveProfile()">บันทึก</button></div>
+       <div class="p-4 d-flex flex-column align-items-center">
+          <div class="mb-3 text-center"><img id="p-img-preview" src="" class="rounded-circle border" width="100" height="100" style="object-fit:cover;"><div class="mt-2"><label for="p-file" class="text-primary fw-bold small" style="cursor:pointer;">เปลี่ยนรูปโปรไฟล์</label><input type="file" id="p-file" class="hidden" accept="image/*" onchange="app.previewProfileImage()"></div></div>
+          <div class="w-100"><div class="mb-3"><label class="text-muted small">ชื่อเล่น</label><input type="text" id="p-name" class="form-control-ig w-100"></div><div class="mb-3"><label class="text-muted small">เบอร์โทร</label><input type="text" id="p-phone" class="form-control-ig w-100 bg-light" readonly></div><div class="mb-3"><label class="text-muted small">อีเมล</label><input type="email" id="p-email" class="form-control-ig w-100"></div><hr><div class="mb-3"><label class="text-muted small">รหัสผ่านใหม่</label><input type="password" id="p-new-pass" class="form-control-ig w-100"></div><div class="mt-4"><button class="btn btn-outline-danger w-100 border-0" onclick="app.logout()">ออกจากระบบ</button></div></div>
+       </div>
+    </div>
+    
+    <!-- VIEW 8: MEMBERS -->
+    <div id="viewMembers" class="hidden flex-grow-1 bg-white">
+      <div class="ig-header">
+          <div class="d-flex align-items-center"><button class="btn btn-link text-dark p-0 me-3" onclick="app.closeMembers()"><i class="fas fa-arrow-left fa-lg"></i></button><h5 class="mb-0">สมาชิกในทริป</h5></div>
+          <button class="btn btn-link text-dark p-0" onclick="app.popupInvite()"><i class="fas fa-user-plus"></i></button>
+      </div>
+      <div id="memberListContainer" class="p-0"></div>
+      <div class="p-4 mt-3"><button id="btn-leave-trip" class="btn btn-outline-danger w-100 hidden" onclick="app.leaveTripConfirm()">ออกจากทริปนี้</button></div>
+    </div>
+    
+    <!-- CROPPER MODAL -->
+    <div id="viewCropper" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 99999; display: flex; flex-direction: column;">
+      <div class="d-flex justify-content-between align-items-center p-3" style="background: rgba(0,0,0,0.5); position: absolute; top: 0; width: 100%; z-index: 2;">
+          <button class="btn text-white fw-bold" onclick="app.closeCropper()">ยกเลิก</button>
+          <h5 class="text-white m-0">จัดระเบียบรูปภาพ</h5>
+          <button class="btn text-warning fw-bold" onclick="app.saveCroppedImage()">เสร็จสิ้น</button>
+      </div>
+      <div style="flex: 1; position: relative; width: 100%; background: #333;"><img id="image-to-crop" src="" style="max-width: 100%; display: block;"></div>
+      <div class="d-flex justify-content-center gap-4 p-4" style="background: #262626;"><button class="btn btn-outline-light rounded-circle p-3" onclick="app.rotateImage(-90)"><i class="fas fa-undo"></i></button><button class="btn btn-outline-light rounded-circle p-3" onclick="app.rotateImage(90)"><i class="fas fa-redo"></i></button></div>
+    </div>
+
+    <!-- FULLSCREEN IMAGE VIEWER -->
+    <div id="imageViewer" class="slide-viewer hidden">
+        <span class="close-viewer" onclick="app.closeImageViewer()">&times;</span>
+        <div class="slide-img-container"><img id="viewerImage" src="" class="slide-img"></div>
+        <div class="slide-controls"><button class="nav-btn" onclick="app.prevImage()"><i class="fas fa-chevron-left"></i></button><button class="nav-btn" onclick="app.nextImage()"><i class="fas fa-chevron-right"></i></button></div>
+        <div id="viewerCounter" class="slide-counter">1 / 5</div>
+    </div>
+
+  </div>
+
+  <!-- JS Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+  
+  <!-- App Logic -->
+  <script src="app.js"></script>
+  
+  <script>
+    Chart.register(ChartDataLabels);
+    window.onload = function() { app.init(); };
+  </script>
+</body>
+</html>
